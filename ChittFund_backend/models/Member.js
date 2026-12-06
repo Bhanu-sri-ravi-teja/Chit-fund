@@ -1,0 +1,17 @@
+const mongoose = require('mongoose');
+
+const memberSchema = new mongoose.Schema(
+    {
+        memberNo: Number,
+        name: String,
+        phone: String,
+        shares: Number,
+        notes: String,
+        payments: [{ month: Number, amount: Number, date: Date}],
+    },
+    {
+        collection: 'Members_records'
+    }
+);
+
+module.exports = mongoose.model('Month', memberSchema);
