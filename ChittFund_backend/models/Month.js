@@ -3,8 +3,8 @@ const mongoose  = require("mongoose");
 const monthSchema = new mongoose.Schema(
     {
         month: Number,
-        duePerShare: Number,
-        bidAmount: Number
+        bidAmount: Number,
+        duePerShare: Number
     },
     {
         collection: 'Monthly_records'

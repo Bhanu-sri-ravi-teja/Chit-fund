@@ -7,11 +7,11 @@ const memberSchema = new mongoose.Schema(
         phone: String,
         shares: Number,
         notes: String,
-        payments: [{ month: Number, amount: Number, date: Date}],
+        payments: [{ month: Number, amount: Number, date: Date, onlinePayment: Boolean}],
     },
     {
         collection: 'Members_records'
     }
 );
 
-module.exports = mongoose.model('Month', memberSchema);
+module.exports = mongoose.model('Member', memberSchema);
