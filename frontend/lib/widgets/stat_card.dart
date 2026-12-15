@@ -4,12 +4,14 @@ class StatCard extends StatelessWidget {
   final String label;
   final String boldValue;
   final String? suffixText;
+  final bool muted;
 
   const StatCard({
     super.key,
     required this.label,
     required this.boldValue,
     this.suffixText,
+    this.muted = false, 
   });
 
   @override

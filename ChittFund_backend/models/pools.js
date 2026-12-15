@@ -14,7 +14,14 @@ const memberSchema = new mongoose.Schema({
   phone: String,
   shares: Number,
   notes: String,
-  payments: [{ month: Number, amount: Number, date: Date, onlinePayment: Boolean }],
+  balance: { type: Number, default: 0 }, // latest running balance (- = owes)
+  payments: [{
+    month: Number,
+    amount: Number,
+    date: Date,
+    onlinePayment: Boolean,
+    balance: Number, // balance after this payment
+  }],
 });
 
 const monthSchema = new mongoose.Schema({

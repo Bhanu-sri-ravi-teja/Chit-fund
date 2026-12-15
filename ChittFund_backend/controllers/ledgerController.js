@@ -1,11 +1,23 @@
 const { POOLS, getModels } = require('../models/pools');
 
-// Reads ?pool=100000 or ?pool=50000 (default 100000)
 function ctx(req) {
   const pool = Number(req.query.pool) || 100000;
   const cfg = POOLS[pool];
   if (!cfg) throw new Error('Unknown pool');
   return { cfg, ...getModels(pool) };
+}
+
+// Sum of (paid - due) over all paid months up to and including `upTo`
+// negative = still owes, positive = paid extra
+function balanceUpTo(member, monthDocs, upTo) {
+  let balance = 0;
+  for (const md of monthDocs) {
+    if (md.month > upTo) break;
+    const p = (member.payments || []).find((x) => x.month === md.month);
+    if (!p) continue;
+    balance += p.amount - md.duePerShare * member.shares;
+  }
+  return balance;
 }
 
 // GET /api/ledger/:month
@@ -31,18 +43,19 @@ exports.getLedger = async (req, res) => {
       });
     }
 
+    const monthDocs = await Month.find({ month: { $lte: month } }).sort({ month: 1 });
+
     const rows = members.map((m) => {
       const p = (m.payments || []).find((x) => x.month === month);
-      const expected = info.duePerShare * m.shares;
-      const paidAmount = p && p.amount != null ? p.amount : expected;
+      const expected = info.duePerShare * m.shares; // payable never changes
       return {
         memberNo: m.memberNo,
         name: m.name,
         phone: m.phone,
         shares: m.shares,
         expected,
-        amount: paidAmount,
-        diff: p ? paidAmount - expected : 0,
+        amount: p && p.amount != null ? p.amount : expected,
+        diff: p ? balanceUpTo(m, monthDocs, month) : 0, // total balance so far
         status: p ? 'Paid' : 'Pending',
         paidDate: p ? p.date : null,
         onlinePayment: p ? p.onlinePayment ?? null : null,
@@ -74,7 +87,6 @@ exports.saveMonth = async (req, res) => {
     if (bidAmount <= cfg.commission || bidAmount > cfg.total)
       return res.status(400).json({ message: 'Invalid bid amount' });
 
-    // Use the edited due if sent, otherwise calculate and round
     const edited = Number(req.body.duePerShare);
     const duePerShare =
       edited > 0
@@ -95,7 +107,7 @@ exports.saveMonth = async (req, res) => {
 // POST /api/ledger/pay
 exports.recordPayment = async (req, res) => {
   try {
-    const { Member } = ctx(req);
+    const { Member, Month } = ctx(req);
     const memberNo = Number(req.body.memberNo);
     const month = Number(req.body.month);
     const amount = Number(req.body.amount);
@@ -104,18 +116,31 @@ exports.recordPayment = async (req, res) => {
     if (!memberNo || !month || !amount)
       return res.status(400).json({ message: 'memberNo, month and amount are required' });
 
+    const info = await Month.findOne({ month });
+    if (!info) return res.status(400).json({ message: 'Record the month first' });
+
+    const member = await Member.findOne({ memberNo });
+    if (!member) return res.status(404).json({ message: 'Member not found' });
+
+    const monthDocs = await Month.find().sort({ month: 1 });
+    const expected = info.duePerShare * member.shares;
+    const balance = balanceUpTo(member, monthDocs, month - 1) + (amount - expected);
+
     const result = await Member.updateOne(
       { memberNo, 'payments.month': { $ne: month } },
-      { $push: { payments: { month, amount, date: new Date(), onlinePayment } } }
+      { $push: { payments: { month, amount, date: new Date(), onlinePayment, balance } } }
     );
 
-    if (result.matchedCount === 0) {
-      const exists = await Member.exists({ memberNo });
-      return res
-        .status(exists ? 400 : 404)
-        .json({ message: exists ? 'Already paid' : 'Member not found' });
-    }
-    res.json({ message: 'Payment recorded' });
+    if (result.matchedCount === 0)
+      return res.status(400).json({ message: 'Already paid' });
+
+    const updated = await Member.findOne({ memberNo });
+    await Member.updateOne(
+      { memberNo },
+      { $set: { balance: balanceUpTo(updated, monthDocs, 9999) } }
+    );
+
+    res.json({ message: 'Payment recorded', balance });
   } catch (e) {
     res.status(500).json({ message: e.message });
   }
@@ -139,4 +164,4 @@ exports.getMembers = async (req, res) => {
   } catch (e) {
     res.status(500).json({ message: e.message });
   }
-};
+};  
