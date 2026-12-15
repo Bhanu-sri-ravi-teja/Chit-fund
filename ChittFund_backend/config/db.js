@@ -1,3 +1,4 @@
+console.log('Mongo vars:', Object.keys(process.env).filter(k => k.includes('MONGO')));
 const mongoose = require('mongoose');
 
 const connectDB = async() => {
