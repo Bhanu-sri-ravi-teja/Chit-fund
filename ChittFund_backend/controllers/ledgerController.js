@@ -165,3 +165,36 @@ exports.getMembers = async (req, res) => {
     res.status(500).json({ message: e.message });
   }
 };  
+
+// PUT /api/ledger/pay  -> edit a recorded payment
+exports.updatePayment = async (req, res) => {
+  try {
+    const { Member, Month } = ctx(req);
+    const memberNo = Number(req.body.memberNo);
+    const month = Number(req.body.month);
+    const amount = Number(req.body.amount);
+    const onlinePayment = req.body.onlinePayment === true;
+
+    if (!memberNo || !month || !amount)
+      return res.status(400).json({ message: 'memberNo, month and amount are required' });
+
+    const member = await Member.findOne({ memberNo });
+    if (!member) return res.status(404).json({ message: 'Member not found' });
+
+    const p = member.payments.find((x) => x.month === month);
+    if (!p) return res.status(404).json({ message: 'Payment not found' });
+
+    p.amount = amount;
+    p.onlinePayment = onlinePayment;
+
+    // Recalculate running balances
+    const monthDocs = await Month.find().sort({ month: 1 });
+    for (const x of member.payments) x.balance = balanceUpTo(member, monthDocs, x.month);
+    member.balance = balanceUpTo(member, monthDocs, 9999);
+
+    await member.save();
+    res.json({ message: 'Payment updated' });
+  } catch (e) {
+    res.status(500).json({ message: e.message });
+  }
+};

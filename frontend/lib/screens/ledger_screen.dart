@@ -57,7 +57,6 @@ class _LedgerScreenState extends State<LedgerScreen> {
     );
   }
 
-  // The running month changes on the start day of every month
   int _currentChitMonth() {
     final now = DateTime.now();
     var months =
@@ -99,6 +98,24 @@ class _LedgerScreenState extends State<LedgerScreen> {
     if (r == null) return;
     try {
       await _api.recordPayment(m.memberNo, selectedMonth, r.amount, r.online);
+      _reload();
+    } catch (e) {
+      _toast(e);
+    }
+  }
+
+  Future<void> _edit(MemberRow m) async {
+    final r = await showPaymentSheet(
+      context,
+      name: m.name,
+      expected: m.expected,
+      initialAmount: m.amount,
+      initialOnline: m.onlinePayment ?? false,
+      editing: true,
+    );
+    if (r == null) return;
+    try {
+      await _api.updatePayment(m.memberNo, selectedMonth, r.amount, r.online);
       _reload();
     } catch (e) {
       _toast(e);
@@ -236,7 +253,6 @@ class _LedgerScreenState extends State<LedgerScreen> {
                       ),
                     ),
                     const SizedBox(height: 14),
-
                     Row(
                       children: [
                         Expanded(
@@ -279,10 +295,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
                         ),
                       ],
                     ),
-
                     const SizedBox(height: 14),
-
-                    // Month selector: scrolls sideways
                     SizedBox(
                       height: 40,
                       child: ListView.separated(
@@ -326,9 +339,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
                         },
                       ),
                     ),
-
                     const SizedBox(height: 14),
-
                     if (!l.recorded) ...[
                       const SizedBox(height: 24),
                       Center(
@@ -379,6 +390,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
                           onlinePayment: m.isPaid ? m.onlinePayment : null,
                           isPaid: m.isPaid,
                           onRecord: m.isPaid ? null : () => _record(m),
+                          onEdit: m.isPaid ? () => _edit(m) : null,
                         ),
                       ),
                   ],

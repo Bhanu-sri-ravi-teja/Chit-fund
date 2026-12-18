@@ -66,4 +66,25 @@ class ApiService {
       throw Exception(jsonDecode(res.body)['message'] ?? 'Failed to save');
     }
   }
+
+  Future<void> updatePayment(
+    int memberNo,
+    int month,
+    int amount,
+    bool onlinePayment,
+  ) async {
+    final res = await http.put(
+      Uri.parse('$baseUrl/pay$_q'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'memberNo': memberNo,
+        'month': month,
+        'amount': amount,
+        'onlinePayment': onlinePayment,
+      }),
+    );
+    if (res.statusCode != 200) {
+      throw Exception(jsonDecode(res.body)['message'] ?? 'Failed to update');
+    }
+  }
 }

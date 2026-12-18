@@ -65,19 +65,36 @@ Future<PaymentInput?> showPaymentSheet(
   BuildContext context, {
   required String name,
   required int expected,
+  int? initialAmount,
+  bool initialOnline = false,
+  bool editing = false,
 }) {
   return showModalBottomSheet<PaymentInput>(
     context: context,
     isScrollControlled: true,
     shape: _sheetShape,
-    builder: (_) => _PaymentSheet(name: name, expected: expected),
+    builder: (_) => _PaymentSheet(
+      name: name,
+      expected: expected,
+      initialAmount: initialAmount,
+      initialOnline: initialOnline,
+      editing: editing,
+    ),
   );
 }
 
 class _PaymentSheet extends StatefulWidget {
   final String name;
   final int expected;
-  const _PaymentSheet({required this.name, required this.expected});
+  final int? initialAmount;
+  final bool initialOnline, editing;
+  const _PaymentSheet({
+    required this.name,
+    required this.expected,
+    this.initialAmount,
+    this.initialOnline = false,
+    this.editing = false,
+  });
 
   @override
   State<_PaymentSheet> createState() => _PaymentSheetState();
@@ -85,9 +102,9 @@ class _PaymentSheet extends StatefulWidget {
 
 class _PaymentSheetState extends State<_PaymentSheet> {
   late final TextEditingController _c = TextEditingController(
-    text: '${widget.expected}',
+    text: '${widget.initialAmount ?? widget.expected}',
   );
-  bool _online = false; // off = Cash, on = PhonePe (online)
+  late bool _online = widget.initialOnline;
 
   int get _amount => int.tryParse(_c.text) ?? 0;
 
@@ -119,7 +136,7 @@ class _PaymentSheetState extends State<_PaymentSheet> {
 
           // Title + member name
           Text(
-            'Record payment',
+            widget.editing ? 'Edit payment' : 'Record payment',
             style: Theme.of(
               context,
             ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
@@ -131,7 +148,6 @@ class _PaymentSheetState extends State<_PaymentSheet> {
           // Amount field
           TextField(
             controller: _c,
-            autofocus: true,
             keyboardType: TextInputType.number,
             onChanged: (_) => setState(() {}),
             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
@@ -222,9 +238,12 @@ class _PaymentSheetState extends State<_PaymentSheet> {
                   borderRadius: BorderRadius.circular(14),
                 ),
               ),
-              child: const Text(
-                'Add',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+              child: Text(
+                widget.editing ? 'Save' : 'Add',
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
           ),
@@ -349,7 +368,6 @@ class _MonthSheetState extends State<_MonthSheet> {
 
           TextField(
             controller: _bid,
-            autofocus: true,
             keyboardType: TextInputType.number,
             onChanged: (_) => setState(() {}),
             decoration: InputDecoration(
@@ -428,7 +446,6 @@ class _MonthSheetState extends State<_MonthSheet> {
           else ...[
             TextField(
               controller: _due,
-              autofocus: true,
               keyboardType: TextInputType.number,
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
@@ -493,32 +510,4 @@ class ChitMonthSummary {
     required this.netPool,
     required this.monthDue,
   });
-}
-
-class ChitCalculator {
-  static ChitMonthSummary calculateFromBid({
-    required int bidAmount,
-    int totalPool = 100000,
-    int commission = 3500,
-    int memberCount = 20,
-    bool inputIs100kScale = false,
-  }) {
-    final int scaledBid = (inputIs100kScale && totalPool == 50000)
-        ? (bidAmount ~/ 2)
-        : bidAmount;
-    final int scaledCommission = (totalPool == 50000 && commission == 3500)
-        ? 1750
-        : commission;
-    final int netDeduction = scaledBid - scaledCommission;
-    final int netPool = totalPool - netDeduction;
-    final double monthDue = memberCount > 0 ? netPool / memberCount : 0;
-
-    return ChitMonthSummary(
-      bidAmount: scaledBid,
-      commission: scaledCommission,
-      netDeduction: netDeduction,
-      netPool: netPool,
-      monthDue: monthDue,
-    );
-  }
 }
